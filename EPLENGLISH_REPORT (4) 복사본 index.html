@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>학생 성취도 분석 리포트</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --primary: #1a3a6b; --accent: #e63946;
+    --text: #212529; --muted: #6c757d;
+    --master: #2a9d8f; --good: #457b9d; --normal: #e9c46a; --base: #e76f51;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Noto Sans KR', sans-serif; background: #fff; color: var(--text); }
+
+  /* ── LAYOUT ── */
+  .app { display: flex; min-height: 100vh; }
+  .sidebar { width: 360px; min-width: 320px; background: var(--primary); color: #fff; padding: 24px 20px; overflow-y: auto; flex-shrink: 0; }
+  .main { flex: 1; padding: 0; overflow-y: auto; display: flex; justify-content: center; align-items: flex-start; background: #fff; }
+
+  /* ── SIDEBAR ── */
+  .sidebar h1 { font-size: 17px; font-weight: 700; margin-bottom: 3px; }
+  .sidebar .sub { font-size: 11px; opacity: 0.6; margin-bottom: 20px; }
+  .slabel { font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; opacity: 0.5; margin: 18px 0 7px; }
+  .slabel-row { display: flex; align-items: center; justify-content: space-between; margin: 18px 0 7px; }
+  .slabel-row .slabel { margin: 0; }
+  .field { margin-bottom: 10px; }
+  .field label { display: block; font-size: 11px; opacity: 0.8; margin-bottom: 3px; }
+  .field input, .field textarea {
+    width: 100%; padding: 7px 9px; border-radius: 5px;
+    border: 1.5px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.1);
+    color: #fff; font-family: inherit; font-size: 12px; outline: none;
+  }
+  .field input::placeholder, .field textarea::placeholder { color: rgba(255,255,255,0.35); }
+  .field input:focus, .field textarea:focus { border-color: rgba(255,255,255,0.55); }
+  .field textarea { resize: vertical; min-height: 60px; }
+  .title-input {
+    flex: 1; font-size: 11px; font-weight: 600; min-width: 0;
+    background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.25);
+    color: #fff; border-radius: 4px; padding: 3px 7px; outline: none; font-family: inherit;
+  }
+  .title-input:focus { border-color: rgba(255,255,255,0.6); }
+  .score-row { display: flex; gap: 6px; align-items: center; margin-bottom: 7px; }
+  .score-row .cat-label { font-size: 11px; flex: 1; opacity: 0.9; }
+  .score-row select {
+    padding: 5px 6px; border-radius: 5px;
+    border: 1.5px solid rgba(255,255,255,0.25); background: rgba(255,255,255,0.12);
+    color: #fff; font-size: 11px; font-weight: 600; outline: none;
+    cursor: pointer; appearance: none; -webkit-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='rgba(255,255,255,0.6)'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 7px center;
+    padding-right: 22px;
+  }
+  .score-row select option { background: #1a3a6b; color: #fff; }
+  .btn-sm {
+    font-size: 10px; font-weight: 600; background: rgba(255,255,255,0.15);
+    border: 1px solid rgba(255,255,255,0.3); color: #fff; border-radius: 4px;
+    padding: 2px 8px; cursor: pointer;
+  }
+  .btn-sm:hover { background: rgba(255,255,255,0.25); }
+  .btn-generate { width: 100%; margin-top: 20px; padding: 12px; background: var(--accent); color: #fff; border: none; border-radius: 7px; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .btn-generate:hover { background: #c1121f; }
+  .btn-print { width: 100%; margin-top: 8px; padding: 9px; background: rgba(255,255,255,0.12); color: #fff; border: 1.5px solid rgba(255,255,255,0.3); border-radius: 7px; font-size: 12px; font-weight: 500; cursor: pointer; }
+  .btn-print:hover { background: rgba(255,255,255,0.22); }
+  .btn-add-section { width: 100%; margin-top: 8px; padding: 8px; background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.75); border: 1.5px dashed rgba(255,255,255,0.3); border-radius: 6px; font-size: 12px; cursor: pointer; font-family: inherit; }
+  .btn-add-section:hover { background: rgba(255,255,255,0.18); color: #fff; }
+  .extra-section { margin-bottom: 10px; }
+  .extra-section-header { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; }
+  .extra-section-header input.title-input { flex: 1; }
+  .btn-del-section { background: none; border: none; color: rgba(255,255,255,0.4); font-size: 15px; cursor: pointer; padding: 0 3px; }
+  .btn-del-section:hover { color: var(--accent); }
+
+  /* ── MODAL ── */
+  .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; }
+  .modal-bg.open { display: flex; }
+  .modal { background: #fff; border-radius: 12px; padding: 24px; width: 420px; max-width: 95vw; box-shadow: 0 8px 40px rgba(0,0,0,0.2); color: var(--text); }
+  .modal h2 { font-size: 15px; font-weight: 700; color: var(--primary); margin-bottom: 4px; }
+  .modal .mdesc { font-size: 11px; color: var(--muted); margin-bottom: 16px; }
+  .cat-edit-row { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
+  .cat-edit-row input { flex: 1; padding: 7px 9px; border-radius: 6px; border: 1.5px solid #ddd; font-family: inherit; font-size: 12px; outline: none; color: var(--text); }
+  .cat-edit-row input:focus { border-color: var(--primary); }
+  .cat-edit-row input.en { flex: 0 0 90px; }
+  .btn-del-row { background: none; border: none; color: #ccc; font-size: 16px; cursor: pointer; padding: 2px 4px; }
+  .btn-del-row:hover { color: var(--accent); }
+  .btn-add-row { width: 100%; padding: 8px; border: 1.5px dashed #ccc; border-radius: 6px; background: none; color: var(--muted); font-size: 12px; cursor: pointer; margin-top: 4px; }
+  .btn-add-row:hover { border-color: var(--primary); color: var(--primary); }
+  .modal-footer { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px; }
+  .btn-modal-cancel { padding: 8px 16px; border-radius: 6px; border: 1.5px solid #ddd; background: none; font-size: 13px; cursor: pointer; }
+  .btn-modal-ok { padding: 8px 18px; border-radius: 6px; border: none; background: var(--primary); color: #fff; font-size: 13px; font-weight: 700; cursor: pointer; }
+
+  /* ── REPORT (screen) ── */
+  #report {
+    width: 794px;
+    background: #fff;
+    border-radius: 0;
+    box-shadow: none;
+    display: flex;
+    flex-direction: column;
+  }
+  .report-header { background: var(--primary); color: #fff; padding: 24px 32px; display: flex; justify-content: space-between; align-items: center; }
+  .report-header .academy { font-size: 24px; font-weight: 900; letter-spacing: -1px; }
+  .report-header .subtitle { font-size: 12px; opacity: 0.65; margin-top: 3px; }
+  .report-header .badge { background: var(--accent); padding: 7px 16px; border-radius: 20px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+  .student-band { background: #f0f4fa; border-bottom: 2px solid #dce3ee; padding: 18px 32px; display: flex; gap: 20px; align-items: center; }
+  .student-band .name { font-size: 22px; font-weight: 900; color: var(--primary); }
+  .student-band .meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .student-band .course-pill { background: var(--primary); color: #fff; font-size: 12px; font-weight: 700; padding: 5px 14px; border-radius: 20px; }
+  .report-body { padding: 24px 32px 20px; display: flex; flex-direction: column; gap: 16px; flex: 1; }
+  .section-title { font-size: 14px; font-weight: 700; color: var(--primary); border-left: 4px solid var(--accent); padding-left: 11px; margin-bottom: 14px; }
+  .achievement-grid { display: grid; grid-template-columns: 210px 1fr; gap: 20px; }
+  #chartWrap { width: 210px; height: 210px; }
+  .score-table .row { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid #f0f0f0; }
+  .score-table .row:last-child { border-bottom: none; }
+  .score-table .cat { flex: 1; font-size: 13px; }
+  .score-table .cat .ko { font-weight: 600; }
+  .score-table .cat .en { font-size: 11px; color: var(--muted); margin-left: 4px; }
+  .score-table .num { font-size: 18px; font-weight: 900; color: var(--primary); min-width: 36px; text-align: right; }
+  .badge-level { font-size: 10px; font-weight: 700; padding: 3px 9px; border-radius: 10px; color: #fff; min-width: 46px; text-align: center; }
+  .badge-excellent  { background: #2a9d8f; }
+  .badge-developing { background: #e9c46a; color: #333; }
+  .badge-needs      { background: #e76f51; }
+  .card { border-radius: 9px; padding: 16px 18px; flex: 1; display: flex; flex-direction: column; justify-content: center; }
+  .card.green  { background: #edf7f5; border: 1px solid #b7e4da; }
+  .card.yellow { background: #fffbec; border: 1px solid #f4d97e; }
+  .card-title { font-size: 14px; font-weight: 700; color: var(--primary); border-left: 4px solid var(--accent); padding-left: 11px; margin-bottom: 10px; }
+  .card p { font-size: 13px; line-height: 1.7; color: var(--text); white-space: pre-line; }
+  .parent-card { background: #f0f4fa; border-radius: 9px; padding: 16px 18px; border: 1px solid #dce3ee; flex: 1; display: flex; flex-direction: column; justify-content: center; }
+  .parent-card .ptitle { font-size: 14px; font-weight: 700; color: var(--primary); border-left: 4px solid var(--accent); padding-left: 11px; margin-bottom: 10px; }
+  .parent-card p { font-size: 13px; line-height: 1.75; color: #444; white-space: pre-line; }
+  .report-footer { background: var(--primary); color: rgba(255,255,255,0.65); font-size: 12px; text-align: center; padding: 14px; }
+  .report-footer strong { color: #fff; }
+
+  /* ── PRINT ── */
+  @media print {
+    @page { margin: 0; size: A4 portrait; }
+    * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    html, body { margin: 0; padding: 0; background: #fff !important; height: 297mm; }
+    .sidebar, .modal-bg { display: none !important; }
+    .app, .main { display: block !important; padding: 0 !important; margin: 0 !important; }
+    #report {
+      width: 210mm !important;
+      min-height: 297mm !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      position: relative !important;
+      padding-bottom: 52px !important;
+    }
+    .report-header { border-radius: 0 !important; background: var(--primary) !important; color: #fff !important; }
+    .report-footer {
+      border-radius: 0 !important;
+      background: var(--primary) !important;
+      position: fixed !important;
+      bottom: 0 !important;
+      left: 0 !important;
+      width: 210mm !important;
+    }
+    .student-band  { background: #f0f4fa !important; }
+    .badge         { background: var(--accent) !important; color: #fff !important; }
+    .badge-excellent  { background: #2a9d8f !important; }
+    .badge-developing { background: #e9c46a !important; color: #333 !important; }
+    .badge-needs      { background: #e76f51 !important; }
+    .course-pill   { background: var(--primary) !important; color: #fff !important; }
+    .card.green    { background: #edf7f5 !important; }
+    .card.yellow   { background: #fffbec !important; }
+    .parent-card   { background: #f0f4fa !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <h2>✏️ 영역 항목 편집</h2>
+    <p class="mdesc">항목명(한국어 / 영어)을 수정하거나 추가·삭제하세요.</p>
+    <div id="catEditList"></div>
+    <button class="btn-add-row" onclick="addCatRow()">+ 항목 추가</button>
+    <div class="modal-footer">
+      <button class="btn-modal-cancel" onclick="closeModal()">취소</button>
+      <button class="btn-modal-ok" onclick="applyModal()">적용</button>
+    </div>
+  </div>
+</div>
+
+<div class="app">
+  <div class="sidebar">
+    <h1>📊 성적 리포트 생성기</h1>
+    <p class="sub">입력 후 '리포트 생성' 버튼을 눌러주세요</p>
+
+    <div class="slabel">학원 정보</div>
+    <div class="field"><label>학원명</label><input id="academy" value="EPL영어학원"></div>
+    <div class="field"><label>과정명</label><input id="course" value="Bridge Writing 2"></div>
+
+    <div class="slabel">학생 정보</div>
+    <div class="field"><label>학생 이름</label><input id="student" value="정시완"></div>
+    <div class="field"><label>날짜</label><input id="date" type="date"></div>
+
+    <div class="slabel-row">
+      <span class="slabel">영역별 점수</span>
+      <button class="btn-sm" onclick="openModal()">항목 편집 ✏️</button>
+    </div>
+    <div id="scores-wrap"></div>
+
+    <div class="slabel-row">
+      <span class="slabel">강점</span>
+      <input id="title-strengths" class="title-input" value="✅ 강점 (Strengths)">
+    </div>
+    <div class="field"><textarea id="strengths" rows="3"></textarea></div>
+
+    <div class="slabel-row">
+      <span class="slabel">보완 필요</span>
+      <input id="title-dev" class="title-input" value="⚠️ 세밀한 보완이 필요한 부분">
+    </div>
+    <div class="field"><textarea id="dev" rows="3"></textarea></div>
+
+    <div class="slabel-row">
+      <span class="slabel">학부모 메시지</span>
+      <input id="title-parent" class="title-input" value="💬 학부모님께 드리는 메시지">
+    </div>
+    <div class="field"><textarea id="parent" rows="4"></textarea></div>
+
+    <div id="extra-sections"></div>
+    <button class="btn-add-section" onclick="addExtraSection()">+ 항목 추가</button>
+
+    <div class="slabel" style="margin-top:20px">하단 정보</div>
+    <div class="field"><label>학원명</label><input id="footer-name" value="EPL영어학원"></div>
+    <div class="field"><label>전화번호</label><input id="footer-phone" value="031-8005-7905"></div>
+
+    <button class="btn-generate" onclick="generate()">📄 리포트 생성</button>
+    <button class="btn-print" onclick="printReport()">🖨 인쇄 / PDF 저장</button>
+  </div>
+
+  <div class="main">
+    <div id="report"></div>
+  </div>
+</div>
+
+<script>
+const LEVELS = [
+  { value: 'excellent', ko: '우수',    en: 'Excellent',   cls: 'badge-excellent' },
+  { value: 'developing',ko: '성장',    en: 'Developing',  cls: 'badge-developing' },
+  { value: 'needs',     ko: '노력 필요',en: 'Needs Effort',cls: 'badge-needs' },
+];
+
+let CATEGORIES = [
+  { ko: '어휘',     en: 'Vocabulary', level: 'excellent' },
+  { ko: '문법',     en: 'Grammar',    level: 'excellent' },
+  { ko: '한정첨가', en: 'KR-EN',      level: 'excellent' },
+  { ko: '문자구성', en: 'Structure',  level: 'excellent' },
+  { ko: '스토리작성',en:'Story',      level: 'excellent' },
+  { ko: '그림묘사', en: 'Picture',    level: 'excellent' },
+];
+
+function getLevel(levelVal) {
+  return LEVELS.find(l => l.value === levelVal) || LEVELS[0];
+}
+
+function renderScoreRows() {
+  const wrap = document.getElementById('scores-wrap');
+  wrap.innerHTML = '';
+  CATEGORIES.forEach((c, i) => {
+    const opts = LEVELS.map(l =>
+      `<option value="${l.value}" ${c.level===l.value?'selected':''}>${l.ko} (${l.en})</option>`
+    ).join('');
+    const row = document.createElement('div');
+    row.className = 'score-row';
+    row.innerHTML = `<span class="cat-label">${c.ko} <small style="opacity:.55">(${c.en})</small></span>
+      <select data-i="${i}" onchange="CATEGORIES[this.dataset.i].level=this.value">${opts}</select>`;
+    wrap.appendChild(row);
+  });
+}
+
+function openModal() {
+  document.querySelectorAll('#scores-wrap select').forEach(el => {
+    CATEGORIES[el.dataset.i].level = el.value;
+  });
+  const list = document.getElementById('catEditList');
+  list.innerHTML = '';
+  CATEGORIES.forEach(c => addCatRow(c.ko, c.en));
+  document.getElementById('modalBg').classList.add('open');
+}
+function closeModal() { document.getElementById('modalBg').classList.remove('open'); }
+function addCatRow(ko='', en='') {
+  const list = document.getElementById('catEditList');
+  const row = document.createElement('div');
+  row.className = 'cat-edit-row';
+  row.innerHTML = `<input type="text" placeholder="한국어" value="${ko}">
+    <input type="text" placeholder="English" value="${en}" class="en">
+    <button class="btn-del-row" onclick="this.closest('.cat-edit-row').remove()">✕</button>`;
+  list.appendChild(row);
+}
+function applyModal() {
+  const newCats = [];
+  document.querySelectorAll('#catEditList .cat-edit-row').forEach(row => {
+    const ins = row.querySelectorAll('input');
+    const ko = ins[0].value.trim(), en = ins[1].value.trim();
+    if (ko) {
+      const ex = CATEGORIES.find(c => c.ko === ko);
+      newCats.push({ ko, en, level: ex ? ex.level : 'excellent' });
+    }
+  });
+  if (!newCats.length) { alert('항목을 최소 1개 이상 입력해주세요.'); return; }
+  CATEGORIES = newCats;
+  renderScoreRows();
+  closeModal();
+}
+document.getElementById('modalBg').addEventListener('click', e => { if (e.target === e.currentTarget) closeModal(); });
+
+function addExtraSection() {
+  const wrap = document.getElementById('extra-sections');
+  const sec = document.createElement('div');
+  sec.className = 'extra-section';
+  sec.innerHTML = `<div class="extra-section-header">
+      <input type="text" class="title-input extra-title" value="📝 추가 항목">
+      <button class="btn-del-section" onclick="this.closest('.extra-section').remove()">✕</button>
+    </div>
+    <div class="field"><textarea class="extra-body" rows="3" placeholder="내용을 입력하세요..."></textarea></div>`;
+  wrap.appendChild(sec);
+}
+
+// Defaults
+document.getElementById('date').value = new Date().toISOString().split('T')[0];
+document.getElementById('strengths').value = '학생은 풍부한 어휘력과 창의적인 스토리 구성 능력이 매우 돋보입니다. 다양한 문장을 스스로 구성하려는 적극적인 학습 태도도 매우 긍정적입니다.';
+document.getElementById('dev').value = '주어 동사 수 일치 및 전치사 사용에 대한 세밀한 보완이 필요합니다. 불규칙 복수 명사 및 시제 표현에 더 집중적인 학습이 요구됩니다.';
+document.getElementById('parent').value = '이번 Bridge Writing 2 과정을 성심히 마무리한 학생의 성적 분석 리포트입니다. 오늘 테스트에서 학생은 뛰어난 어휘력과 그림을 통한 창의적인 스토리텔링 능력을 보여주었으며, 맞춤 문법 요소를 또한 반복하게 이해하고 적용했습니다. 다음 단계로 도약하기 위해 주어 동사 수 일치 및 전치사 사용에 대한 세밀한 보완이 필요하지만, 학생의 속도에 맞춰 꼼꼼하게 지도하여 더욱 견고한 영어 실력을 만들어 나갈 것을 약속드립니다.';
+renderScoreRows();
+
+let chartInst = null;
+
+function generate() {
+  document.querySelectorAll('#scores-wrap select').forEach(el => {
+    CATEGORIES[el.dataset.i].level = el.value;
+  });
+  const academy  = document.getElementById('academy').value || '영어학원';
+  const course   = document.getElementById('course').value  || '';
+  const student  = document.getElementById('student').value || '학생';
+  const date     = document.getElementById('date').value;
+  const strengths= document.getElementById('strengths').value;
+  const dev      = document.getElementById('dev').value;
+  const parent   = document.getElementById('parent').value;
+  const tS = document.getElementById('title-strengths').value || '✅ 강점 (Strengths)';
+  const tD = document.getElementById('title-dev').value || '⚠️ 세밀한 보완이 필요한 부분';
+  const tP = document.getElementById('title-parent').value || '💬 학부모님께 드리는 메시지';
+  const fName = document.getElementById('footer-name').value || 'EPL영어학원';
+  const fPhone= document.getElementById('footer-phone').value || '';
+  const dateStr = date ? new Date(date).toLocaleDateString('ko-KR',{year:'numeric',month:'long',day:'numeric'}) : '';
+
+  const extraSections = [];
+  document.querySelectorAll('#extra-sections .extra-section').forEach(sec => {
+    const t = sec.querySelector('.extra-title').value.trim();
+    const b = sec.querySelector('.extra-body').value.trim();
+    if (b) extraSections.push({title:t, body:b});
+  });
+
+  const scoreRows = CATEGORIES.map(s => {
+    const lv = getLevel(s.level);
+    return `<div class="row">
+      <span class="cat"><span class="ko">${s.ko}</span><span class="en">(${s.en})</span></span>
+      <span class="badge-level ${lv.cls}">${lv.ko}</span>
+    </div>`;
+  }).join('');
+
+  document.getElementById('report').innerHTML = `
+    <div class="report-header">
+      <div>
+        <div class="academy">${academy}</div>
+        <div class="subtitle">학생 성취도 분석 리포트 · ${dateStr}</div>
+      </div>
+      <div class="badge">성적 분석 리포트</div>
+    </div>
+    <div class="student-band">
+      <div>
+        <div class="name">${student} 학생</div>
+        <div class="meta">개인 맞춤 분석 리포트</div>
+      </div>
+      ${course ? `<div class="course-pill">${course}</div>` : ''}
+    </div>
+    <div class="report-body">
+      <div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+        <div class="section-title">📊 영역별 성취도 분석</div>
+        <div class="achievement-grid">
+          <div id="chartWrap"><canvas id="myChart"></canvas></div>
+          <div class="score-table">${scoreRows}</div>
+        </div>
+      </div>
+      ${strengths ? `<div class="card green"><div class="card-title">${tS}</div><p>${strengths}</p></div>` : ''}
+      ${dev       ? `<div class="card yellow"><div class="card-title">${tD}</div><p>${dev}</p></div>` : ''}
+      ${parent    ? `<div class="parent-card"><div class="ptitle">${tP}</div><p>${parent}</p></div>` : ''}
+      ${extraSections.map(s=>`<div class="parent-card"><div class="ptitle">${s.title}</div><p>${s.body}</p></div>`).join('')}
+    </div>
+    <div class="report-footer"><strong>${fName}</strong>${fPhone ? ` &nbsp;|&nbsp; ${fPhone}` : ''}</div>
+  `;
+
+  if (chartInst) chartInst.destroy();
+  chartInst = new Chart(document.getElementById('myChart').getContext('2d'), {
+    type: 'radar',
+    data: {
+      labels: CATEGORIES.map(s=>s.ko),
+      datasets: [{
+        data: CATEGORIES.map(s => s.level==='excellent' ? 100 : s.level==='developing' ? 65 : 35),
+        backgroundColor: 'rgba(26,58,107,0.18)', borderColor: 'rgba(26,58,107,0.8)',
+        borderWidth: 2, pointBackgroundColor: 'rgba(26,58,107,1)', pointRadius: 3,
+      }]
+    },
+    options: {
+      scales: { r: { min:0, max:100, ticks:{display:false}, grid:{color:'#dce3ee'},
+        pointLabels:{font:{size:13,family:'Noto Sans KR'},color:'#333'} } },
+      plugins: { legend:{display:false} },
+      animation: { duration:500 },
+      devicePixelRatio: 3
+    }
+  });
+}
+
+function printReport() {
+  generate();
+  setTimeout(() => window.print(), 700);
+}
+
+generate();
+</script>
+</body>
+</html>
